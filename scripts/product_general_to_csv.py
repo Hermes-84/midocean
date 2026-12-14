@@ -71,8 +71,8 @@ def _pad_assets(assets: list[dict], n: int = 9):
         urls.append(""); types.append(""); subs.append("")
     return urls, types, subs
 
-def main():
-    client = MidoceanClient()
+def main(client=None):
+    client = client or MidoceanClient()
     data = client.get("gateway/products/2.0", accept="text/json", params={"language": LANG})
 
     # normalizza: dict/list

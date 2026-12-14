@@ -1,15 +1,21 @@
 name: Midocean sync
 
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/feed_checks.py', 'scripts/weekly_bundle.py', 'scripts/stock_to_csv.py']
   workflow_dispatch: {}
   schedule:
     - cron: '7 */4 * * *'   # stock ogni 4 ore
     - cron: '0 3 * * 1'     # generale lun 04:00 Europe/Rome (~03:00 UTC)
-    - cron: '15 3 * * 1'    # print lun 04:15 Europe/Rome (~03:15 UTC)
+
+concurrency:
+  group: midocean-${{ github.event.schedule || github.event_name }}
+  cancel-in-progress: false
 
 jobs:
   stock:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7 */4 * * *'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '7 */4 * * *'
     runs-on: ubuntu-latest
     env:
       TZ: Europe/Rome
@@ -23,6 +29,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Run stock
         env:
+          MIDOCEAN_LANGUAGE: ${{ vars.MIDOCEAN_LANGUAGE }}
           MIDOCEAN_API_KEY: ${{ secrets.MIDOCEAN_API_KEY }}
           MIDOCEAN_BASE_URL: ${{ vars.MIDOCEAN_BASE_URL }}
           SUPPLIER_NAME: ${{ vars.SUPPLIER_NAME }}
@@ -33,6 +40,7 @@ jobs:
         run: python scripts/stock_to_csv.py
 
   weekly:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '0 3 * * 1'
     runs-on: ubuntu-latest
     env:
       TZ: Europe/Rome
@@ -44,8 +52,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
-      - name: Generale (weekly)
-        if: github.event.schedule == '0 3 * * 1' || github.event_name == 'workflow_dispatch'
+      - name: Validate and upload general and print together
         env:
           MIDOCEAN_API_KEY: ${{ secrets.MIDOCEAN_API_KEY }}
           MIDOCEAN_BASE_URL: ${{ vars.MIDOCEAN_BASE_URL }}
@@ -55,30 +62,4 @@ jobs:
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
           DROPBOX_BASE_PATH: ${{ vars.DROPBOX_BASE_PATH }}
-        run: python scripts/product_general_to_csv.py
-
-      - name: Enrich generale (weights/price/print)
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 3 * * 1'
-        env:
-          MIDOCEAN_API_KEY: ${{ secrets.MIDOCEAN_API_KEY }}
-          MIDOCEAN_BASE_URL: ${{ vars.MIDOCEAN_BASE_URL }}
-          MIDOCEAN_LANGUAGE: ${{ vars.MIDOCEAN_LANGUAGE }}
-          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
-          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
-          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
-          DROPBOX_BASE_PATH: ${{ vars.DROPBOX_BASE_PATH }}
-        run: python scripts/augment_general.py
-
-
-
-      - name: Print (weekly)
-        if: github.event.schedule == '15 3 * * 1' || github.event_name == 'workflow_dispatch'
-        env:
-          MIDOCEAN_API_KEY: ${{ secrets.MIDOCEAN_API_KEY }}
-          MIDOCEAN_BASE_URL: ${{ vars.MIDOCEAN_BASE_URL }}
-          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
-          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
-          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
-          DROPBOX_BASE_PATH: ${{ vars.DROPBOX_BASE_PATH }}
-        run: python scripts/print_to_csv.py
-
+        run: python scripts/weekly_bundle.py

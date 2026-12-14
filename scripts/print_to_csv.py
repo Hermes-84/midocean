@@ -57,8 +57,8 @@ def _first_image_url(images: list) -> str:
         if u: return u
     return ""
 
-def main():
-    client = MidoceanClient()
+def main(client=None, publish=True):
+    client = client or MidoceanClient()
     data = client.get("gateway/printdata/1.0", accept="text/json")
 
     rows = []
@@ -103,6 +103,8 @@ def main():
     df = pd.DataFrame(rows, columns=COLUMNS)
     out_path = os.path.join(OUT, FILENAME)
     write_csv(df, out_path)
+    if not publish:
+        return
     dest = upload_file(out_path, FILENAME)
     log.info("Wrote %s rows → %s; Uploaded → %s", len(df), out_path, dest)
 

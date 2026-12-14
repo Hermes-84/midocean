@@ -78,12 +78,12 @@ def _uniq(seq):
 
 # ---------- main ----------------------------------------------------------------
 
-def main():
+def main(client=None, publish=True):
     if not os.path.exists(INFILE):
         raise SystemExit(f"Missing input {INFILE} (run product_general_to_csv.py first)")
 
     df = pd.read_csv(INFILE, dtype=str).fillna("")
-    client = MidoceanClient()
+    client = client or MidoceanClient()
 
     # === PRICE ==================================================================
     price_payload = client.get("gateway/pricelist/2.0", accept="text/json")
@@ -349,6 +349,8 @@ def main():
 
     # salva + upload
     write_csv(df, OUTFILE)
+    if not publish:
+        return
     dest = upload_file(OUTFILE, "general.csv")
     log.info("Augmented and uploaded general.csv → %s", dest)
 
