@@ -11,6 +11,7 @@ import requests
 from botocore.config import Config
 
 from build_exports_clean import build_from_source_root
+from stock_guard import protect, validate_weekly
 
 S3_BUCKET = os.getenv("TOPPOINT_S3_BUCKET", "toppoint-xml")
 S3_REGION = os.getenv("TOPPOINT_S3_REGION", "eu-north-1")
@@ -184,7 +185,13 @@ def sync_stock() -> None:
     with tempfile.TemporaryDirectory(prefix="toppoint-stock-") as tmp:
         root = Path(tmp)
         stock = download_key(client, "EUR/stock.xml", root)
-        upload(stock, "stock.xml", token)
+        products = download_key(client, "EUR/feed-v4/Products_v4.xml", root)
+        safe, audit = root / "stock.xml", root / "_stock-check.json"
+        protect(stock, products, safe, audit)
+        upload(stock, "_source-stock.xml", token)
+        upload(products, "_source-stock-products.xml", token)
+        upload(safe, "stock.xml", token)
+        upload(audit, audit.name, token)
 
 
 def sync_weekly() -> None:
@@ -199,6 +206,8 @@ def sync_weekly() -> None:
         export_dir = root / "exports"
         result = build_from_source_root(source_root, export_dir)
 
+        validate_weekly(source_root / "feed-v4" / "Products_v4.xml",
+                        export_dir / "Products.csv", export_dir / "DPO PRINT.csv")
         upload(export_dir / "Products.csv", "Products.csv", token)
         upload(source_root / "feed-v4" / "Products_v4.xml", "Products_v4.xml", token)
         upload(source_root / "feed-v4" / "Print_v4.xml", "Print.xml", token)

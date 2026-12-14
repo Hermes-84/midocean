@@ -1,6 +1,9 @@
 name: Toppoint XML sync
 
 on:
+  push:
+    branches: [main]
+    paths: ['toppoint/stock_guard.py', 'toppoint/sync_exports.py']
   workflow_dispatch:
     inputs:
       mode:
@@ -25,7 +28,7 @@ permissions:
 
 jobs:
   stock:
-    if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'all' || inputs.mode == 'stock') || github.event.schedule == '30 4,16 * * *'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' && (inputs.mode == 'all' || inputs.mode == 'stock') || github.event.schedule == '30 4,16 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,7 +50,7 @@ jobs:
         run: python toppoint/sync_exports.py stock
 
   weekly:
-    if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'all' || inputs.mode == 'weekly') || github.event.schedule == '0 5 * * 3'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' && (inputs.mode == 'all' || inputs.mode == 'weekly') || github.event.schedule == '0 5 * * 3'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
