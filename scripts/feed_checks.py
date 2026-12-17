@@ -32,6 +32,19 @@ def check_stock(rows, products, modified_at):
     if not -timedelta(hours=2) <= now - stamp <= timedelta(hours=36):
         raise ValueError("Expired or future-dated stock")
     allowed = sku_set(products)
+    # 2026-12-17: upstream may repeat rows; collapse only identical records.
+    # Never sum quantities or choose arbitrarily between conflicting records.
+    unique = {}
+    duplicate_rows = 0
+    for row in rows:
+        sku = row["sku"]
+        if sku in unique:
+            if row != unique[sku]:
+                raise ValueError(f"Conflicting stock records for {sku}: {unique[sku]!r} vs {row!r}")
+            duplicate_rows += 1
+        else:
+            unique[sku] = row
+    rows[:] = unique.values()
     actual = {r["sku"].strip() for r in rows}
     if (len(rows) < 24500 or "" in actual or len(actual) != len(rows)
             or len(actual & allowed) < .94 * len(allowed)):
@@ -57,6 +70,7 @@ def check_stock(rows, products, modified_at):
         raise ValueError("Abnormal available/withheld stock")
     return dict(checked_at=now.isoformat(), source_time=modified_at, stock_rows=len(rows),
                 catalog_rows=len(allowed), withheld=withheld, published_positive=positive,
+                identical_duplicate_rows=duplicate_rows,
                 missing_stock=sorted(allowed-actual),
                 catalog_sha256=hashlib.sha256("\n".join(sorted(allowed)).encode()).hexdigest())
 
@@ -67,3 +81,4 @@ def handling(master):
     if value is None:
         return "NONE"
     return str(value).strip() or "missing"
+
