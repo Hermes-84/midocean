@@ -3,7 +3,7 @@ name: Midocean sync
 on:
   push:
     branches: [main]
-    paths: ['scripts/feed_checks.py', 'scripts/weekly_bundle.py', 'scripts/stock_to_csv.py']
+    paths: ['scripts/feed_checks.py', 'scripts/weekly_bundle.py', 'scripts/stock_to_csv.py', 'scripts/stock_safety.py', 'scripts/dropbox_uploader.py', 'tests/test_stock_safety.py', '.github/workflows/midocean-sync.yml']
   workflow_dispatch: {}
   schedule:
     - cron: '7 */4 * * *'   # stock ogni 4 ore
@@ -17,6 +17,9 @@ jobs:
   stock:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '7 */4 * * *'
     runs-on: ubuntu-latest
+    concurrency:
+      group: midocean-stock-publication
+      cancel-in-progress: false
     env:
       TZ: Europe/Rome
       OUT_DIR: out
@@ -27,6 +30,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
+      - name: Test stock safeguards
+        run: python -m unittest discover -s tests -p 'test_stock_safety.py' -v
       - name: Run stock
         env:
           MIDOCEAN_LANGUAGE: ${{ vars.MIDOCEAN_LANGUAGE }}
@@ -63,3 +68,4 @@ jobs:
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
           DROPBOX_BASE_PATH: ${{ vars.DROPBOX_BASE_PATH }}
         run: python scripts/weekly_bundle.py
+
