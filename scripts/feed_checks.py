@@ -35,7 +35,12 @@ def check_stock(rows, products, modified_at):
     actual = {r["sku"].strip() for r in rows}
     if (len(rows) < 24500 or "" in actual or len(actual) != len(rows)
             or len(actual & allowed) < .94 * len(allowed)):
-        raise ValueError("Stock truncated, duplicate or low catalogue overlap")
+        raise ValueError(
+            "Stock truncated, duplicate or low catalogue overlap: "
+            f"rows={len(rows)}, minimum=24500, unique={len(actual)}, "
+            f"blank_sku={'' in actual}, catalogue={len(allowed)}, "
+            f"matched={len(actual & allowed)}, required={.94 * len(allowed):.2f}"
+        )
     withheld = []
     for r in rows:
         sku = r["sku"]
